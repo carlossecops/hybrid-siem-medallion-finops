@@ -101,7 +101,7 @@ def executar_pipeline():
     qtd_prata = duckdb.sql(f"SELECT COUNT(*) FROM '{prata_path}'").fetchone()[0]
     print(f"[PRATA] Ruido descartado. Restaram {qtd_prata} eventos suspeitos em: {prata_path}")
 
-    # 3. CAMADA OURO: Correlacao SIEM com Janela Temporal (1 minuto)
+        # 3. CAMADA OURO: Correlacao SIEM com Janela Deslizante/Bucket de 1 minuto
     ouro_path = "datalake/ouro/alertas_criticos_siem.parquet"
     query_ouro = f"""
         COPY (
@@ -110,16 +110,13 @@ def executar_pipeline():
                 setor,
                 ip_origem,
                 event_id,
+                TIME_BUCKET(INTERVAL '1 minute', data_evento) AS janela_tempo,
                 COUNT(*) AS total_ocorrencias,
-                MIN(data_evento) AS inicio_anomalia,
-                MAX(data_evento) AS fim_anomalia,
-                DATE_DIFF('second', MIN(data_evento), MAX(data_evento)) AS duracao_segundos,
                 'CRITICO - POSSIVEL RANSOMWARE OU EXFILTRACAO' AS status_alerta
             FROM '{prata_path}'
             WHERE event_id = 4660
-            GROUP BY usuario_id, setor, ip_origem, event_id
-            HAVING COUNT(*) >= 10 
-               AND DATE_DIFF('second', MIN(data_evento), MAX(data_evento)) <= 60
+            GROUP BY usuario_id, setor, ip_origem, event_id, janela_tempo
+            HAVING COUNT(*) >= 10
         ) TO '{ouro_path}' (FORMAT PARQUET, COMPRESSION ZSTD);
     """
     duckdb.sql(query_ouro)
