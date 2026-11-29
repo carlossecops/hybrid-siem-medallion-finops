@@ -1,50 +1,60 @@
-# Hybrid SIEM & FinOps Data Lakehouse (Arquitetura Medalhão)
+# Hybrid SIEM & FinOps Data Lakehouse
 
-> **Engenharia de Dados & Cybersecurity aplicados à redução de custos em ambientes híbridos (Windows Server On-Premises + Cloud).**
+Arquitetura de ingestão, normalização e detecção de ameaças baseada no padrão **Medallion (Bronze, Prata e Ouro)** para ambientes híbridos (Windows Server On-Premises + Cloud). O projeto foca na redução de custos de armazenamento e ingestão SIEM (FinOps) através da filtragem na origem e compressão colunar em Apache Parquet.
 
-##  O Problema de Negócio
-Empresas enfrentam dois grandes gargalos na gestão de logs e segurança:
-1. **Custo Exorbitante ("Motor de Opala"):** Enviar gigabytes de logs brutos do Windows e Firewall diretamente para ferramentas SIEM na nuvem (AWS/Azure) gera faturas altíssimas com dados irrelevantes (ruído).
-2. **Falta de Visibilidade e Gargalos:** Ambientes On-Premises mal segmentados e sem auditoria de arquivos ficam vulneráveis a Ransomware e exfiltração de dados.
+## Contexto e Arquitetura
 
-## 🏗️ Arquitetura da Solução (Medalhão + FinOps)
+Em operações tradicionais de SecOps, o envio irrestrito de logs brutos do Windows Event Viewer e Firewalls para plataformas SIEM em nuvem gera altos custos de licenciamento e ingestão, uma vez que mais de 90% dos eventos representam tráfego operacional normal (ruído).
+
+Para resolver esse gargalo sem comprometer a rastreabilidade forense, a arquitetura foi dividida em três camadas:
 
 ```mermaid
 flowchart LR
-    A[Windows Server AD / Firewall<br>Event IDs 4663, 4660, 4625] -->|Coleta & Compressão| B[(1-Camada BRONZE<br>Parquet + ZSTD)]
-    B -->|Filtro de Ruído & Enriquecimento<br>DuckDB / Polars| C[( 2-Camada PRATA<br>Dados Limpos + Setor)]
-    C -->|Regras de Detecção SIEM| D[( 3-Camada OURO<br>Alertas Críticos)]
-    D -->|Webhook Baixo Custo| E[ Teams / Azure Sentinel]
+    A[Windows Server AD / File Server<br>Event IDs 4663, 4660, 4625] -->|Ingestão & Compressão| B[(Camada BRONZE<br>Parquet + ZSTD Particionado)]
+    B -->|Data Quality & Filtro de Ruído<br>DuckDB| C[(Camada PRATA<br>Eventos Suspeitos Enriquecidos)]
+    C -->|Correlação Temporal SIEM| D[(Camada OURO<br>Alertas Críticos)]
+    D -->|Webhook / API| E[SOC / Azure Sentinel / Teams]
 ```
 
-* **1- Camada Bronze (Raw):** Armazena 100% dos logs brutos convertidos em **Apache Parquet (compressão ZSTD)** para auditoria forense, reduzindo o tamanho em disco em até **85%**.
-* **2- Camada Prata (Trusted):** Utiliza **DuckDB** (processamento *in-process* ultrarrápido e sem custo de cluster) para descartar ruídos e cruzar o usuário com sua Unidade Organizacional (OU).
-* **3- Camada Ouro (Refined):** Contém apenas eventos de alto risco (ex: exclusão em massa de arquivos ou força bruta) prontos para disparar alertas na nuvem.
+* **Camada Bronze (Raw / Forense):** Armazena 100% dos eventos coletados em formato **Apache Parquet com compressão ZSTD**, particionados por data (`data_particao=YYYY-MM-DD`). Garante retenção de baixo custo para auditoria e *Partition Pruning* em consultas históricas.
+* **Camada Prata (Trusted / Normalizada):** Executa validações de qualidade de dados (*Data Quality Gate*) e utiliza o motor analítico **DuckDB** (*in-process*) para descartar eventos rotineiros (logons normais e leituras autorizadas), mantendo apenas eventos de risco enriquecidos com o contexto organizacional.
+* **Camada Ouro (Refined / Alertas):** Aplica regras de correlação baseadas em janela temporal (ex: múltiplas exclusões de arquivos críticos em intervalo inferior a 60 segundos) para gerar alertas acionáveis de alta confiança.
 
-## Resultados de Engenharia & FinOps (Benchmark Harness)
-O script `03_finops_harness.py` submete o pipeline a um ataque simulado de **50.000 eventos por minuto** para comparar o custo computacional:
+## Benchmark de Eficiência e FinOps
 
-| Métrica | Abordagem Tradicional (SIEM Bruto) | Nossa Arquitetura (Medalhão + Parquet) | Ganho |
+O script `03_finops_harness.py` submete o pipeline a uma carga de estresse de **50.000 eventos** para validar o impacto financeiro e computacional da compressão colunar frente ao formato tradicional JSON:
+
+| Métrica | Ingestão Tradicional (JSON Bruto) | Arquitetura Lakehouse (Parquet ZSTD) | Impacto |
 | :--- | :--- | :--- | :--- |
-| **Armazenamento (50k logs)** | ~13.27 MB (JSON/Texto) | ~0.24 MB (Parquet ZSTD) | **-98% de espaço** |
-| **Ingestão na Nuvem** | 100% dos eventos pagos | Apenas 0.2% (Camada Ouro) | **Economia drástica** |
-| **Infraestrutura** | Cluster Spark 24/7 | DuckDB sob demanda | **Zero custo ocioso** |
+| **Volume em Disco / Banda (50k eventos)** | 13.27 MB | 0.24 MB | **-98.2% de redução** |
+| **Volume Elegível para SIEM Cloud** | 100% dos logs | ~0.05% (apenas Camada Ouro) | **Redução drástica de ingestão** |
+| **Motor de Processamento** | Cluster distribuído 24/7 | DuckDB sob demanda | **Zero custo de ociosidade** |
 
-## Como Executar Localmente
+## Estrutura do Repositório
+
+* `01_hardening_on_premises.md`: Especificações de segmentação de rede, Active Directory (OUs, GPOs), auditoria nativa NTFS e estratégia de migração.
+* `02_pipeline_medalhao.py`: Pipeline completo implementando geração de eventos, particionamento Bronze, validação de Data Quality, filtragem Prata e detecção temporal Ouro.
+* `03_finops_harness.py`: Test Harness automatizado para medição de taxa de compressão, latência de consulta analítica e throughput.
+* `requirements.txt`: Dependências do projeto (`duckdb`, `pandas`, `pyarrow`).
+
+## Execução Local
+
 ```bash
-# 1. Instale as dependências leves
+# 1. Instalar dependências
 pip install -r requirements.txt
 
-# 2. Execute o pipeline completo (Gera logs -> Bronze -> Prata -> Ouro)
+# 2. Executar o pipeline Medalhão (Bronze -> Prata -> Ouro)
 python 02_pipeline_medalhao.py
 
-# 3. Execute o teste de estresse e custo (Harness Engineering)
+# 3. Executar o benchmark de estresse e compressão
 python 03_finops_harness.py
 ```
 
-## Sobre o Autor & Transição de Carreira
-Projeto desenvolvido a partir da experiência prática na reestruturação, hardening e migração de infraestrutura crítica Windows Server (Active Directory, GPOs, NTFS e Auditoria nativa), aplicando conceitos modernos de **Engenharia de Dados, FinOps e SecOps**.
+## Sobre o Autor
 
-## Evidência de Execução Real
-<img width="1111" height="557" alt="image" src="https://github.com/user-attachments/assets/59f44fa2-cec6-4fa4-b6fb-c75af9ee3713" />
+Profissional de infraestrutura e segurança da informação em evolução para Engenharia de Dados e SecOps. Projeto concebido a partir da experiência prática na reestruturação, hardening e migração de ambientes críticos Windows Server, aplicando boas práticas de engenharia de dados para tornar a operação de segurança escalável e financeiramente sustentável.
+
+## Evidência de Execução Local
+<img width="1108" height="579" alt="image" src="https://github.com/user-attachments/assets/1a6d59de-0dea-466c-9b8c-fd7e41bf6ed5" />
+
 
