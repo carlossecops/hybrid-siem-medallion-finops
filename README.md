@@ -26,7 +26,7 @@ O script `03_finops_harness.py` submete o pipeline a um ataque simulado de **50.
 
 | Métrica | Abordagem Tradicional (SIEM Bruto) | Nossa Arquitetura (Medalhão + Parquet) | Ganho |
 | :--- | :--- | :--- | :--- |
-| **Armazenamento (50k logs)** | ~18.5 MB (JSON/Texto) | ~1.4 MB (Parquet ZSTD) | **-92% de espaço** |
+| **Armazenamento (50k logs)** | ~13.27 MB (JSON/Texto) | ~0.24 MB (Parquet ZSTD) | **-98% de espaço** |
 | **Ingestão na Nuvem** | 100% dos eventos pagos | Apenas 0.2% (Camada Ouro) | **Economia drástica** |
 | **Infraestrutura** | Cluster Spark 24/7 | DuckDB sob demanda | **Zero custo ocioso** |
 
@@ -44,3 +44,7 @@ python 03_finops_harness.py
 
 ## Sobre o Autor & Transição de Carreira
 Projeto desenvolvido a partir da experiência prática na reestruturação, hardening e migração de infraestrutura crítica Windows Server (Active Directory, GPOs, NTFS e Auditoria nativa), aplicando conceitos modernos de **Engenharia de Dados, FinOps e SecOps**.
+
+## Evidência de Execução Real
+<img width="1111" height="557" alt="image" src="https://github.com/user-attachments/assets/59f44fa2-cec6-4fa4-b6fb-c75af9ee3713" />
+
