@@ -55,6 +55,7 @@ python 03_finops_harness.py
 Profissional de infraestrutura e segurança da informação em evolução para Engenharia de Dados e SecOps. Projeto concebido a partir da experiência prática na reestruturação, hardening e migração de ambientes críticos Windows Server, aplicando boas práticas de engenharia de dados para tornar a operação de segurança escalável e financeiramente sustentável.
 
 ## Evidência de Execução Local
-<img width="1108" height="579" alt="image" src="https://github.com/user-attachments/assets/1a6d59de-0dea-466c-9b8c-fd7e41bf6ed5" />
+<img width="1095" height="542" alt="image" src="https://github.com/user-attachments/assets/03127f53-51a0-4859-adb0-ea5b08cfa9d2" />
+
 
 
